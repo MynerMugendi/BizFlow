@@ -32,6 +32,7 @@ export default function Products() {
         <div className="products-page">
             <h1>Products</h1>
 
+
             <button onClick={() => setShowForm(!showForm)}>
                 {showForm ? "Close Form" : "Add Product"}
             </button>
