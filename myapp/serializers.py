@@ -3,7 +3,7 @@ from rest_framework import serializers
 from django.db import transaction
 from decimal import Decimal
 
-from .models import Product, Sale, SaleItem
+from .models import Product, Sale, SaleItem, Expense
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -12,13 +12,19 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = '__all__'
 
+class ExpenseSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Expense
+        fields = '__all__'
+
 
 class SaleItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SaleItem
-        fields = ['product', 'quantity', 'selling_price']
-        read_only_fields = ['selling_price']
+        fields = ['product', 'quantity', 'selling_price', 'buying_price']
+        read_only_fields = ['selling_price', 'buying_price']
 
 
 class SaleSerializer(serializers.ModelSerializer):
@@ -64,13 +70,15 @@ class SaleSerializer(serializers.ModelSerializer):
                     )
 
                 selling_price = product.selling_price
+                buying_price = product.buying_price
 
                 total_amount += quantity * selling_price
 
                 sale_items.append({
                     'product': product,
                     'quantity': quantity,
-                    'selling_price': selling_price
+                    'selling_price': selling_price,
+                    'buying_price': buying_price,
                 })
 
             # Create the sale
@@ -85,7 +93,8 @@ class SaleSerializer(serializers.ModelSerializer):
                     sale=sale,
                     product=item['product'],
                     quantity=item['quantity'],
-                    selling_price=item['selling_price']
+                    selling_price=item['selling_price'],
+                    buying_price=item['buying_price'],
                 )
 
                 product = item['product']

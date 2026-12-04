@@ -19,10 +19,12 @@ from django.urls import path, include
 from myapp import views
 from rest_framework.routers import DefaultRouter
 from myapp.views import ProductViewSet
+from myapp.views import profit_report
 
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('myapp.urls')),
+    path('api/reports/profit/', profit_report, name='profit-report'),
 
 ]

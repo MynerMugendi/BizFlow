@@ -1,0 +1,38 @@
+
+.products-page {
+    margin-top: 45px;
+}
+
+.products-page h1 {
+    color: #172554;
+    margin-bottom: 20px;
+}
+
+.products-table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.products-table th,
+.products-table td {
+    padding: 16px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.products-table th {
+    background-color: #172554;
+    color: white;
+}
+
+.products-table td {
+    color: #475569;
+}
+
+.products-table tr:hover {
+    background-color: #f8fafc;
+}
