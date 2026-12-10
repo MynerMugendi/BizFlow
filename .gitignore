@@ -1,69 +1,25 @@
-# ==========================================
-# DJANGO / PYTHON
-# ==========================================
-# Byte-compiled / optimized / DLL files
+# PyCharm
+.idea/
+
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-
-# Virtual environments
-venv/
-env/
 .venv/
-ENV/
+venv/
 
-# Django local files & databases
+# Django database
 *.sqlite3
-*.sqlite3-journal
-/backend/media/
-/backend/staticfiles/
-local_settings.py
 
-# ==========================================
-# REACT / NODE
-# ==========================================
-# Dependencies
-node_modules/
-.pnp
-.pnp.js
-
-# Production builds
-build/
-dist/
-dist-ssr/
-.next/
-out/
-
-# Testing & Coverage
-coverage/
-
-# Caches & TypeScript
-.eslintcache
-.cache
-.parcel-cache
-*.tsbuildinfo
-
-# ==========================================
-# SHARED (ENV, LOGS, IDES, OS)
-# ==========================================
-# Environment variables & secrets
+# Environment secrets
 .env
 .env.*
-!.env.example
+
+# Node
+node_modules/
+frontend/node_modules/
+
+# React build
+frontend/dist/
 
 # Logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# IDEs & Editors
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS generated files
-.DS_Store
-Thumbs.db

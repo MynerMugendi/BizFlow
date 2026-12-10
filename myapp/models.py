@@ -5,16 +5,47 @@ from django.db import models
 from django.db import models
 
 
+
 class Product(models.Model):
     name = models.CharField(max_length=100)
     category = models.CharField(max_length=100)
+
+    base_unit = models.CharField(max_length=30, default='piece')
+
     buying_price = models.DecimalField(max_digits=10, decimal_places=2)
     selling_price = models.DecimalField(max_digits=10, decimal_places=2)
-    quantity = models.PositiveIntegerField(default=0)
+
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=0
+    )
+
     date_added = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+
+class ProductUnit(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='selling_options'
+    )
+
+    name = models.CharField(max_length=50)
+    quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=3
+    )
+    selling_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
+
+    def __str__(self):
+        return f"{self.product.name} - {self.name}"
 
 
 
@@ -30,6 +61,7 @@ class Sale(models.Model):
         return f"Sale {self.id}"
 
 
+
 class SaleItem(models.Model):
     sale = models.ForeignKey(
         Sale,
@@ -42,7 +74,18 @@ class SaleItem(models.Model):
         on_delete=models.PROTECT
     )
 
-    quantity = models.PositiveIntegerField()
+    product_unit = models.ForeignKey(
+        ProductUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True
+    )
+
+    quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=3
+    )
+
     selling_price = models.DecimalField(
         max_digits=10,
         decimal_places=2
@@ -51,12 +94,11 @@ class SaleItem(models.Model):
     buying_price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
-        default = 0
+        default=0
     )
 
     def __str__(self):
         return f"{self.product.name} - {self.quantity}"
-
 
 
 class Expense(models.Model):
@@ -86,4 +128,18 @@ class Expense(models.Model):
 
     def __str__(self):
         return f"{self.description} - Ksh {self.amount}"
+
+
+class Customer(models.Model):
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=20)
+    email = models.EmailField(blank=True, null=True)
+    address = models.CharField(max_length=200, blank=True)
+    date_added = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+
 

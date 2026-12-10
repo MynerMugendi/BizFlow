@@ -10,25 +10,27 @@ from django.db.models.functions import Coalesce
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from decimal import Decimal
-from .models import Product, Sale, SaleItem, Expense
-from .serializers import ProductSerializer, SaleSerializer, ExpenseSerializer
+from .models import Product, ProductUnit, Sale, SaleItem, Expense, Customer
+from .serializers import (
+     ProductSerializer,
+     ProductUnitSerializer,
+     SaleSerializer,
+     ExpenseSerializer,
+     CustomerSerializer,
+)
+
 
 
 @api_view(['GET'])
 def profit_report(request):
 
-    # Calculate total sales revenue
-    total_revenue = SaleItem.objects.aggregate(
+    total_revenue = Sale.objects.aggregate(
         total=Coalesce(
-            Sum(
-                F('quantity') * F('selling_price'),
-                output_field=DecimalField()
-            ),
+            Sum('total_amount'),
             Decimal('0.00')
         )
     )['total']
 
-    # Calculate cost of goods sold
     total_cost = SaleItem.objects.aggregate(
         total=Coalesce(
             Sum(
@@ -39,7 +41,6 @@ def profit_report(request):
         )
     )['total']
 
-    # Calculate total expenses
     total_expenses = Expense.objects.aggregate(
         total=Coalesce(
             Sum('amount'),
@@ -47,9 +48,7 @@ def profit_report(request):
         )
     )['total']
 
-    # Calculate profits
     gross_profit = total_revenue - total_cost
-
     net_profit = gross_profit - total_expenses
 
     return Response({
@@ -65,6 +64,10 @@ class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
 
+class ProductUnitViewSet(viewsets.ModelViewSet):
+    queryset = ProductUnit.objects.select_related('product').all()
+    serializer_class = ProductUnitSerializer
+
 
 class SaleViewSet(viewsets.ModelViewSet):
     queryset = Sale.objects.all()
@@ -76,6 +79,10 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     queryset = Expense.objects.all().order_by('-date_recorded')
 
     serializer_class = ExpenseSerializer
+
+class CustomerViewSet(viewsets.ModelViewSet):
+    queryset = Customer.objects.all().order_by('-date_added')
+    serializer_class = CustomerSerializer
 
 
 # @api_view(['GET'])
