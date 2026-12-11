@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 
-import Sidebar from "./components/Sidebar";
+import Sidebar from "./Components/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Sales from "./pages/Sales";
