@@ -1,32 +1,279 @@
 
+/* =====================================
+   BIZFLOW - GLOBAL DESIGN SYSTEM
+===================================== */
+
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1e40af;
+  --primary-light: #eff6ff;
+
+  --background: #f8fafc;
+  --surface: #ffffff;
+
+  --text-primary: #172554;
+  --text-secondary: #64748b;
+  --border: #e2e8f0;
+
+  --success: #16a34a;
+  --danger: #dc2626;
+  --warning: #d97706;
+
+  --sidebar-width: 260px;
+
+  --radius: 12px;
+  --shadow: 0 4px 15px rgba(15, 23, 42, 0.05);
+
+  /* Global typography */
+  --font-page-title: 27px;
+  --font-section-title: 16px;
+  --font-subtitle: 13px;
+  --font-body: 13px;
+  --font-label: 12px;
+  --font-small: 11px;
+}
+
+/* =====================================
+   RESET
+===================================== */
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-body {
-  font-family: Arial, sans-serif;
-  background-color: #f1f5f9;
+html {
+  scroll-behavior: smooth;
 }
+
+body {
+  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  background: var(--background);
+  color: var(--text-primary);
+  font-size: var(--font-body);
+  line-height: 1.6;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* =====================================
+   MAIN APPLICATION
+===================================== */
 
 .app-container {
   display: flex;
   min-height: 100vh;
+  width: 100%;
+  background: var(--background);
 }
 
 .main-content {
   flex: 1;
-  padding: 35px;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 32px;
+  margin-left: 0;
+  background: var(--background);
+  transition: all 0.3s ease;
+
+  font-size: var(--font-body);
 }
 
+/* =====================================
+   GLOBAL TYPOGRAPHY
+===================================== */
+
 .main-content h1 {
-  color: #172554;
+  color: var(--text-primary);
+  font-size: var(--font-page-title);
+  font-weight: 750;
+  letter-spacing: -0.6px;
+  margin-bottom: 8px;
+}
+
+.main-content h2 {
+  color: var(--text-primary);
+  font-size: var(--font-section-title);
+  font-weight: 700;
   margin-bottom: 15px;
 }
 
-.main-content p {
-  color: #64748b;
+.main-content h3 {
+  color: var(--text-primary);
+  font-size: var(--font-subtitle);
+  font-weight: 650;
 }
 
+.main-content p {
+  color: var(--text-secondary);
+  font-size: var(--font-body);
+}
 
+.main-content label {
+  font-size: var(--font-label);
+  font-weight: 600;
+}
+
+.main-content small {
+  font-size: var(--font-small);
+}
+
+/* =====================================
+   SHARED CARDS
+===================================== */
+
+.main-content .card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.main-content .card:hover {
+  box-shadow: 0 7px 20px rgba(15, 23, 42, 0.07);
+}
+
+/* =====================================
+   SHARED BUTTONS
+===================================== */
+
+.main-content .btn {
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 16px;
+  transition: all 0.2s ease;
+}
+
+.main-content .btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.main-content .btn-primary:hover {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+}
+
+/* =====================================
+   SHARED FORM CONTROLS
+===================================== */
+
+.main-content .form-control,
+.main-content .form-select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background-color: #fff;
+}
+
+.main-content .form-control:focus,
+.main-content .form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* =====================================
+   SHARED TABLES
+===================================== */
+
+.main-content .table {
+  vertical-align: middle;
+  margin-bottom: 0;
+  font-size: 13px;
+}
+
+.main-content .table thead th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.main-content .table tbody td {
+  padding: 14px;
+  color: #334155;
+  font-size: 13px;
+  border-color: #f1f5f9;
+}
+
+/* =====================================
+   BADGES AND ALERTS
+===================================== */
+
+.main-content .badge {
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.main-content .alert {
+  border-radius: 10px;
+  border: none;
+  font-size: 13px;
+}
+
+/* =====================================
+   RESPONSIVE LAYOUT
+===================================== */
+
+@media (max-width: 992px) {
+  .main-content {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 576px) {
+  .main-content {
+    padding: 16px;
+  }
+
+  .main-content h1 {
+    font-size: 23px;
+  }
+
+  .main-content h2 {
+    font-size: 16px;
+  }
+
+  .main-content .card {
+    border-radius: 10px;
+  }
+}
+
+/* =====================================
+   PRINT
+===================================== */
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  .main-content {
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .main-content .card {
+    box-shadow: none !important;
+  }
+}

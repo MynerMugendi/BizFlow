@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import API from "../services/api";
+import "../CSS/Sales.css";
 
 const KENYA_TIMEZONE = "Africa/Nairobi";
 
@@ -75,13 +76,17 @@ export default function Sales() {
                 API.get("sales/"),
             ]);
 
-            setProducts(Array.isArray(productsResponse.data)
-                ? productsResponse.data
-                : productsResponse.data.results || []);
+            setProducts(
+                Array.isArray(productsResponse.data)
+                    ? productsResponse.data
+                    : productsResponse.data.results || []
+            );
 
-            setSales(Array.isArray(salesResponse.data)
-                ? salesResponse.data
-                : salesResponse.data.results || []);
+            setSales(
+                Array.isArray(salesResponse.data)
+                    ? salesResponse.data
+                    : salesResponse.data.results || []
+            );
 
             setError("");
         } catch (err) {
@@ -243,7 +248,6 @@ export default function Sales() {
                 quantity: saleQuantity,
             };
 
-            // Attach product_unit for configured selling options.
             if (selectedSellingOption) {
                 saleItem.product_unit = selectedSellingOption.id;
             }
@@ -282,20 +286,17 @@ export default function Sales() {
 
     if (loading) {
         return (
-            <div className="text-center py-5">
+            <div className="sales-loading">
                 <div className="spinner-border text-primary"></div>
-                <p className="text-secondary mt-2">
-                    Loading sales...
-                </p>
+                <p>Loading sales information...</p>
             </div>
         );
     }
 
     return (
-        <div className="container-fluid p-4">
+        <div className="container-fluid px-0 sales-page">
 
             {/* PRINT STYLES */}
-
             <style>{`
                 .daily-print-report {
                     display: none;
@@ -355,27 +356,18 @@ export default function Sales() {
             `}</style>
 
             {/* PRINTABLE DAILY REPORT */}
-
             <div className="daily-print-report">
-
                 <div className="text-center mb-4">
                     <h2 className="fw-bold">BIZFLOW</h2>
                     <h3>DAILY SALES SUMMARY</h3>
-
-                    <p>
-                        Business Date: {formatReportDate(selectedDate)}
-                    </p>
-
+                    <p>Business Date: {formatReportDate(selectedDate)}</p>
                     <p>
                         Generated: {formatDateTime(new Date().toISOString())}
                     </p>
-
                     <hr />
                 </div>
 
-                <h5 className="fw-bold mb-3">
-                    Daily Performance
-                </h5>
+                <h5 className="fw-bold mb-3">Daily Performance</h5>
 
                 <table className="mb-4">
                     <tbody>
@@ -383,12 +375,10 @@ export default function Sales() {
                         <th>Total Revenue</th>
                         <td>{formatMoney(dailyRevenue)}</td>
                     </tr>
-
                     <tr>
                         <th>Number of Transactions</th>
                         <td>{dailySales.length}</td>
                     </tr>
-
                     <tr>
                         <th>Total Portions Sold</th>
                         <td>{formatQuantity(dailyItems)}</td>
@@ -405,14 +395,8 @@ export default function Sales() {
                 ) : (
                     sortedDailySales.map((sale) => (
                         <div key={sale.id} className="mb-4">
-
-                            <h6 className="fw-bold">
-                                Sale #{sale.id}
-                            </h6>
-
-                            <p>
-                                Date & Time: {formatDateTime(sale.date_sold)}
-                            </p>
+                            <h6 className="fw-bold">Sale #{sale.id}</h6>
+                            <p>Date & Time: {formatDateTime(sale.date_sold)}</p>
 
                             <table>
                                 <thead>
@@ -427,18 +411,9 @@ export default function Sales() {
                                 <tbody>
                                 {sale.items.map((item, index) => (
                                     <tr key={index}>
-                                        <td>
-                                            {getProductName(item.product)}
-                                        </td>
-
-                                        <td>
-                                            {getSaleItemDescription(item)}
-                                        </td>
-
-                                        <td>
-                                            {formatMoney(item.selling_price)}
-                                        </td>
-
+                                        <td>{getProductName(item.product)}</td>
+                                        <td>{getSaleItemDescription(item)}</td>
+                                        <td>{formatMoney(item.selling_price)}</td>
                                         <td>
                                             {formatMoney(
                                                 Number(item.quantity) *
@@ -451,12 +426,8 @@ export default function Sales() {
 
                                 <tfoot>
                                 <tr>
-                                    <th colSpan="3">
-                                        Transaction Total
-                                    </th>
-                                    <th>
-                                        {formatMoney(sale.total_amount)}
-                                    </th>
+                                    <th colSpan="3">Transaction Total</th>
+                                    <th>{formatMoney(sale.total_amount)}</th>
                                 </tr>
                                 </tfoot>
                             </table>
@@ -482,24 +453,27 @@ export default function Sales() {
                         Generated by BizFlow Business Management System
                     </small>
                 </div>
-
             </div>
 
             {/* PAGE HEADER */}
-
-            <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 no-print">
+            <div className="sales-heading no-print">
                 <div>
-                    <h2 className="fw-bold text-primary">
-                        Sales Management
-                    </h2>
+                    <div className="sales-breadcrumb">
+                        <i className="bi bi-grid"></i>
+                        <span>Business</span>
+                        <i className="bi bi-chevron-right"></i>
+                        <strong>Sales</strong>
+                    </div>
 
-                    <p className="text-secondary mb-0">
-                        Record and monitor every business transaction.
+                    <h2>Sales Management</h2>
+                    <p>
+                        Record transactions and monitor your daily sales
+                        performance.
                     </p>
                 </div>
 
                 <button
-                    className="btn btn-outline-primary"
+                    className="btn btn-outline-primary sales-refresh-btn"
                     onClick={fetchData}
                 >
                     <i className="bi bi-arrow-clockwise me-2"></i>
@@ -507,156 +481,132 @@ export default function Sales() {
                 </button>
             </div>
 
-            {/* SUCCESS MESSAGE */}
-
+            {/* NOTIFICATIONS */}
             {message && (
-                <div className="alert alert-success alert-dismissible fade show no-print">
-                    <i className="bi bi-check-circle me-2"></i>
-                    {message}
-
+                <div className="alert alert-success d-flex align-items-center gap-2 no-print">
+                    <i className="bi bi-check-circle-fill"></i>
+                    <span>{message}</span>
                     <button
                         type="button"
-                        className="btn-close"
+                        className="btn-close ms-auto"
                         onClick={() => setMessage("")}
                     ></button>
                 </div>
             )}
 
-            {/* ERROR MESSAGE */}
-
             {error && (
-                <div className="alert alert-danger alert-dismissible fade show no-print">
-                    <i className="bi bi-exclamation-triangle me-2"></i>
-                    {error}
-
+                <div className="alert alert-danger d-flex align-items-center gap-2 no-print">
+                    <i className="bi bi-exclamation-triangle-fill"></i>
+                    <span>{error}</span>
                     <button
                         type="button"
-                        className="btn-close"
+                        className="btn-close ms-auto"
                         onClick={() => setError("")}
                     ></button>
                 </div>
             )}
 
             {/* DAILY SALES OVERVIEW */}
-
-            <div className="card border-0 shadow-sm mb-4 no-print">
-                <div className="card-body p-4">
-
-                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-                        <div>
-                            <h5 className="fw-bold mb-1">
-                                Daily Sales Overview
-                            </h5>
-
-                            <p className="text-secondary mb-0">
-                                View sales performance for a particular day.
-                            </p>
-                        </div>
-
-                        <div>
-                            <label className="form-label fw-semibold">
-                                Select Date
-                            </label>
-
-                            <input
-                                type="date"
-                                className="form-control"
-                                value={selectedDate}
-                                onChange={(e) => setSelectedDate(e.target.value)}
-                            />
-                        </div>
+            <section className="sales-overview-panel no-print">
+                <div className="sales-section-heading">
+                    <div>
+                        <h5>Daily Sales Overview</h5>
+                        <p>Review your business performance by date.</p>
                     </div>
 
-                    <div className="d-flex justify-content-end mb-3">
-                        <button
-                            className="btn btn-success"
-                            onClick={() => window.print()}
-                        >
-                            <i className="bi bi-printer me-2"></i>
-                            Print Daily Summary
-                        </button>
-                    </div>
-
-                    <div className="row g-3">
-
-                        <div className="col-12 col-md-4">
-                            <div className="bg-primary bg-opacity-10 rounded p-3 h-100">
-                                <div className="text-primary mb-2">
-                                    <i className="bi bi-cash-stack fs-3"></i>
-                                </div>
-
-                                <p className="text-secondary mb-1">
-                                    Total Sales
-                                </p>
-
-                                <h4 className="fw-bold text-primary">
-                                    {formatMoney(dailyRevenue)}
-                                </h4>
-                            </div>
-                        </div>
-
-                        <div className="col-12 col-md-4">
-                            <div className="bg-success bg-opacity-10 rounded p-3 h-100">
-                                <div className="text-success mb-2">
-                                    <i className="bi bi-receipt fs-3"></i>
-                                </div>
-
-                                <p className="text-secondary mb-1">
-                                    Transactions
-                                </p>
-
-                                <h4 className="fw-bold text-success">
-                                    {dailySales.length}
-                                </h4>
-                            </div>
-                        </div>
-
-                        <div className="col-12 col-md-4">
-                            <div className="bg-warning bg-opacity-10 rounded p-3 h-100">
-                                <div className="text-warning mb-2">
-                                    <i className="bi bi-box-seam fs-3"></i>
-                                </div>
-
-                                <p className="text-secondary mb-1">
-                                    Portions Sold
-                                </p>
-
-                                <h4 className="fw-bold text-dark">
-                                    {formatQuantity(dailyItems)}
-                                </h4>
-                            </div>
-                        </div>
-
+                    <div className="sales-date-control">
+                        <label htmlFor="sales-date">Business Date</label>
+                        <input
+                            id="sales-date"
+                            type="date"
+                            className="form-control"
+                            value={selectedDate}
+                            onChange={(e) => setSelectedDate(e.target.value)}
+                        />
                     </div>
                 </div>
-            </div>
+
+                <div className="row g-3">
+                    <div className="col-12 col-md-4">
+                        <div className="sales-stat-card revenue">
+                            <div className="sales-stat-icon">
+                                <i className="bi bi-cash-stack"></i>
+                            </div>
+                            <div>
+                                <span>Total Revenue</span>
+                                <h3>{formatMoney(dailyRevenue)}</h3>
+                                <small>Sales recorded on selected date</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="col-12 col-md-4">
+                        <div className="sales-stat-card transactions">
+                            <div className="sales-stat-icon">
+                                <i className="bi bi-receipt"></i>
+                            </div>
+                            <div>
+                                <span>Transactions</span>
+                                <h3>{dailySales.length}</h3>
+                                <small>Completed sales</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="col-12 col-md-4">
+                        <div className="sales-stat-card portions">
+                            <div className="sales-stat-icon">
+                                <i className="bi bi-box-seam"></i>
+                            </div>
+                            <div>
+                                <span>Portions Sold</span>
+                                <h3>{formatQuantity(dailyItems)}</h3>
+                                <small>Total portions sold</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="sales-overview-footer">
+                    <div>
+                        <i className="bi bi-calendar-check me-2"></i>
+                        {formatReportDate(selectedDate)}
+                    </div>
+
+                    <button
+                        className="btn btn-success"
+                        onClick={() => window.print()}
+                    >
+                        <i className="bi bi-printer me-2"></i>
+                        Print Daily Summary
+                    </button>
+                </div>
+            </section>
 
             {/* RECORD NEW SALE */}
+            <section className="sales-entry-panel no-print">
+                <div className="sales-panel-heading">
+                    <div className="sales-panel-icon">
+                        <i className="bi bi-cart-plus"></i>
+                    </div>
 
-            <div className="card border-0 shadow-sm mb-4 no-print">
-
-                <div className="card-header bg-white p-3">
-                    <h5 className="fw-bold mb-0">
-                        <i className="bi bi-cart-plus text-primary me-2"></i>
-                        Record New Sale
-                    </h5>
+                    <div>
+                        <h5>Record a New Sale</h5>
+                        <p>Choose a product, selling unit and quantity.</p>
+                    </div>
                 </div>
 
-                <div className="card-body p-4">
-
+                <div className="sales-entry-body">
                     <form onSubmit={handleSubmit}>
+                        <div className="row g-3">
 
-                        <div className="row g-3 align-items-end">
-
-                            {/* PRODUCT SELECTOR */}
-
-                            <div className="col-12 col-md-4">
-                                <label className="form-label fw-semibold">
+                            <div className="col-12 col-lg-4">
+                                <label className="form-label">
                                     Select Product
                                 </label>
 
                                 <select
-                                    className="form-select"
+                                    className="form-select sales-input"
                                     value={selectedProduct}
                                     onChange={(e) => {
                                         setSelectedProduct(e.target.value);
@@ -666,9 +616,7 @@ export default function Sales() {
                                     }}
                                     required
                                 >
-                                    <option value="">
-                                        Choose a product
-                                    </option>
+                                    <option value="">Choose a product</option>
 
                                     {products.map((item) => (
                                         <option
@@ -682,17 +630,19 @@ export default function Sales() {
                                         </option>
                                     ))}
                                 </select>
+
+                                <small className="sales-field-hint">
+                                    Select the product being sold.
+                                </small>
                             </div>
 
-                            {/* DYNAMIC SELLING UNIT DROPDOWN */}
-
-                            <div className="col-12 col-md-3">
-                                <label className="form-label fw-semibold">
+                            <div className="col-12 col-lg-3">
+                                <label className="form-label">
                                     Selling Unit
                                 </label>
 
                                 <select
-                                    className="form-select"
+                                    className="form-select sales-input"
                                     value={selectedUnit}
                                     onChange={(e) => {
                                         setSelectedUnit(e.target.value);
@@ -702,9 +652,7 @@ export default function Sales() {
                                     disabled={!product}
                                     required
                                 >
-                                    <option value="">
-                                        Choose selling unit
-                                    </option>
+                                    <option value="">Choose selling unit</option>
 
                                     {product && (
                                         <option value="base">
@@ -724,23 +672,23 @@ export default function Sales() {
                                     ))}
                                 </select>
 
-                                {product && sellingOptions.length === 0 && (
-                                    <small className="text-muted">
-                                        No custom selling options configured.
-                                    </small>
-                                )}
+                                <small className="sales-field-hint">
+                                    {product
+                                        ? sellingOptions.length > 0
+                                            ? "Choose a configured selling option."
+                                            : "No custom options configured."
+                                        : "Select a product first."}
+                                </small>
                             </div>
 
-                            {/* QUANTITY */}
-
-                            <div className="col-12 col-md-2">
-                                <label className="form-label fw-semibold">
+                            <div className="col-12 col-lg-2">
+                                <label className="form-label">
                                     Portions Sold
                                 </label>
 
                                 <input
                                     type="number"
-                                    className="form-control"
+                                    className="form-control sales-input"
                                     placeholder="Quantity"
                                     value={quantity}
                                     onChange={(e) => {
@@ -753,216 +701,208 @@ export default function Sales() {
                                     required
                                     disabled={!product || !selectedUnit}
                                 />
+
+                                <small className="sales-field-hint">
+                                    {selectedUnit
+                                        ? `Maximum: ${maximumPortions}`
+                                        : "Select a selling unit first."}
+                                </small>
                             </div>
 
-                            {/* TOTAL */}
-
-                            <div className="col-12 col-md-3">
-                                <div className="alert alert-primary mb-0">
-                                    <small>Total Sale Amount</small>
-
-                                    <h4 className="fw-bold mb-0">
-                                        {formatMoney(total)}
-                                    </h4>
+                            <div className="col-12 col-lg-3">
+                                <div className="sales-total-box">
+                                    <span>Expected Sale Total</span>
+                                    <h3>{formatMoney(total)}</h3>
+                                    <small>Calculated automatically</small>
                                 </div>
                             </div>
+                        </div>
 
-                            {/* STOCK INFORMATION */}
+                        {/* STOCK INFORMATION */}
+                        {product && (
+                            <div className="sales-stock-panel">
+                                <div className="sales-stock-title">
+                                    <i className="bi bi-box-seam"></i>
+                                    <strong>Product Stock Information</strong>
+                                </div>
 
-                            <div className="col-12">
-
-                                {product && (
-                                    <div className="alert alert-light border small mb-3">
-
-                                        <div>
-                                            <strong>Available stock:</strong>{" "}
+                                <div className="row g-3">
+                                    <div className="col-12 col-sm-4">
+                                        <span>Available Stock</span>
+                                        <strong>
                                             {formatQuantity(product.quantity)}{" "}
                                             {product.base_unit}
-                                        </div>
+                                        </strong>
+                                    </div>
 
-                                        {isBaseUnitSelected && (
-                                            <div className="mt-1">
-                                                <strong>Selected unit:</strong>{" "}
-                                                {product.base_unit} (Base Unit)
-                                            </div>
-                                        )}
+                                    <div className="col-12 col-sm-4">
+                                        <span>Selected Selling Unit</span>
+                                        <strong>
+                                            {isBaseUnitSelected
+                                                ? product.base_unit
+                                                : selectedSellingOption?.name || "Not selected"}
+                                        </strong>
+                                    </div>
 
-                                        {selectedSellingOption && (
-                                            <div className="mt-1">
-                                                <strong>Selected option:</strong>{" "}
-                                                {selectedSellingOption.name}
-                                                {" — "}
-                                                {formatQuantity(
-                                                    selectedSellingOption.quantity
-                                                )}{" "}
-                                                {product.base_unit} per portion
-                                            </div>
-                                        )}
+                                    <div className="col-12 col-sm-4">
+                                        <span>Maximum Portions</span>
+                                        <strong>
+                                            {selectedUnit
+                                                ? maximumPortions
+                                                : "—"}
+                                        </strong>
+                                    </div>
+                                </div>
 
-                                        {selectedUnit && (
-                                            <div className="mt-1">
-                                                <strong>Maximum portions available:</strong>{" "}
-                                                {formatQuantity(maximumPortions)}
-                                            </div>
-                                        )}
-
+                                {selectedSellingOption && (
+                                    <div className="sales-conversion-note">
+                                        <i className="bi bi-info-circle me-2"></i>
+                                        One {selectedSellingOption.name} uses{" "}
+                                        {formatQuantity(selectedSellingOption.quantity)}{" "}
+                                        {product.base_unit} of stock.
                                     </div>
                                 )}
-
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary"
-                                    disabled={
-                                        submitting ||
-                                        !product ||
-                                        !selectedUnit
-                                    }
-                                >
-                                    {submitting ? (
-                                        <>
-                                            <span className="spinner-border spinner-border-sm me-2"></span>
-                                            Recording Sale...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <i className="bi bi-check-circle me-2"></i>
-                                            Complete Sale
-                                        </>
-                                    )}
-                                </button>
                             </div>
+                        )}
 
+                        <div className="sales-submit-row">
+                            <button
+                                type="submit"
+                                className="btn btn-primary sales-submit-btn"
+                                disabled={
+                                    submitting ||
+                                    !product ||
+                                    !selectedUnit
+                                }
+                            >
+                                {submitting ? (
+                                    <>
+                                        <span className="spinner-border spinner-border-sm me-2"></span>
+                                        Recording Sale...
+                                    </>
+                                ) : (
+                                    <>
+                                        <i className="bi bi-check-circle me-2"></i>
+                                        Complete Sale
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </form>
                 </div>
-            </div>
+            </section>
 
             {/* INDIVIDUAL SALES HISTORY */}
-
-            <div className="card border-0 shadow-sm no-print">
-
-                <div className="card-header bg-white p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-
+            <section className="sales-history-panel no-print">
+                <div className="sales-history-heading">
                     <div>
-                        <h5 className="fw-bold mb-1">
-                            Individual Sales History
+                        <h5>
+                            <i className="bi bi-clock-history me-2"></i>
+                            Sales History
                         </h5>
-
-                        <small className="text-secondary">
-                            Transactions for {selectedDate}
-                        </small>
+                        <p>
+                            Individual transactions for {selectedDate}.
+                        </p>
                     </div>
 
-                    <span className="badge bg-primary">
+                    <span className="sales-transaction-count">
                         {dailySales.length} Transactions
                     </span>
-
                 </div>
 
-                <div className="card-body p-0">
-
-                    {sortedDailySales.length === 0 ? (
-                        <div className="text-center py-5">
-
-                            <i className="bi bi-receipt text-secondary fs-1"></i>
-
-                            <h6 className="mt-3 fw-bold">
-                                No sales recorded
-                            </h6>
-
-                            <p className="text-secondary mb-0">
-                                There are no transactions for this date.
-                            </p>
-
+                {sortedDailySales.length === 0 ? (
+                    <div className="sales-empty-state">
+                        <div className="sales-empty-icon">
+                            <i className="bi bi-receipt"></i>
                         </div>
-                    ) : (
+                        <h6>No sales recorded</h6>
+                        <p>
+                            There are no transactions for the selected date.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="table-responsive">
+                        <table className="table sales-table">
+                            <thead>
+                            <tr>
+                                <th>Sale ID</th>
+                                <th>Date & Time</th>
+                                <th>Portions</th>
+                                <th>Total Amount</th>
+                                <th className="text-center">Action</th>
+                            </tr>
+                            </thead>
 
-                        <div className="table-responsive">
+                            <tbody>
+                            {sortedDailySales.map((sale) => {
+                                const itemCount = sale.items.reduce(
+                                    (sum, item) =>
+                                        sum + Number(item.quantity),
+                                    0
+                                );
 
-                            <table className="table table-hover align-middle mb-0">
-
-                                <thead className="table-light">
-                                <tr>
-                                    <th>Sale ID</th>
-                                    <th>Date & Time</th>
-                                    <th>Portions</th>
-                                    <th>Total Amount</th>
-                                    <th>Action</th>
-                                </tr>
-                                </thead>
-
-                                <tbody>
-
-                                {sortedDailySales.map((sale) => {
-
-                                    const itemCount = sale.items.reduce(
-                                        (sum, item) =>
-                                            sum + Number(item.quantity),
-                                        0
-                                    );
-
-                                    return (
-                                        <tr key={sale.id}>
-
-                                            <td className="fw-semibold">
+                                return (
+                                    <tr key={sale.id}>
+                                        <td>
+                                            <strong className="sale-id">
                                                 #{sale.id}
-                                            </td>
+                                            </strong>
+                                        </td>
 
-                                            <td>
+                                        <td>
+                                            <div className="sale-date-cell">
+                                                <i className="bi bi-calendar3"></i>
                                                 {formatDateTime(sale.date_sold)}
-                                            </td>
+                                            </div>
+                                        </td>
 
-                                            <td>
-                                                {formatQuantity(itemCount)}
-                                            </td>
+                                        <td>
+                                            {formatQuantity(itemCount)}
+                                        </td>
 
-                                            <td className="fw-bold text-success">
-                                                {formatMoney(sale.total_amount)}
-                                            </td>
+                                        <td className="sale-amount">
+                                            {formatMoney(sale.total_amount)}
+                                        </td>
 
-                                            <td>
-                                                <button
-                                                    className="btn btn-sm btn-outline-primary"
-                                                    onClick={() => setSelectedSale(sale)}
-                                                >
-                                                    <i className="bi bi-eye me-1"></i>
-                                                    View Details
-                                                </button>
-                                            </td>
-
-                                        </tr>
-                                    );
-                                })}
-
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-
-                </div>
-            </div>
+                                        <td className="text-center">
+                                            <button
+                                                className="btn btn-sm btn-outline-primary sales-view-btn"
+                                                onClick={() => setSelectedSale(sale)}
+                                            >
+                                                <i className="bi bi-eye me-1"></i>
+                                                View Details
+                                            </button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </section>
 
             {/* SALE DETAILS MODAL */}
-
             {selectedSale && (
-
                 <div
-                    className="modal d-block no-print"
+                    className="modal d-block no-print sales-modal-backdrop"
                     tabIndex="-1"
-                    style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) {
+                            setSelectedSale(null);
+                        }
+                    }}
                 >
-
                     <div className="modal-dialog modal-lg modal-dialog-centered">
-
-                        <div className="modal-content">
-
+                        <div className="modal-content sales-modal-content">
                             <div className="modal-header">
-
                                 <div>
+                                    <span className="sales-modal-label">
+                                        TRANSACTION DETAILS
+                                    </span>
                                     <h5 className="modal-title fw-bold">
                                         Sale #{selectedSale.id}
                                     </h5>
-
                                     <small className="text-secondary">
                                         {formatDateTime(selectedSale.date_sold)}
                                     </small>
@@ -973,20 +913,16 @@ export default function Sales() {
                                     className="btn-close"
                                     onClick={() => setSelectedSale(null)}
                                 ></button>
-
                             </div>
 
                             <div className="modal-body">
-
                                 <h6 className="fw-bold mb-3">
                                     Products Purchased
                                 </h6>
 
                                 <div className="table-responsive">
-
-                                    <table className="table table-bordered align-middle">
-
-                                        <thead className="table-light">
+                                    <table className="table table-bordered align-middle sales-detail-table">
+                                        <thead>
                                         <tr>
                                             <th>Product</th>
                                             <th>Quantity / Option</th>
@@ -996,10 +932,8 @@ export default function Sales() {
                                         </thead>
 
                                         <tbody>
-
                                         {selectedSale.items.map((item, index) => (
                                             <tr key={index}>
-
                                                 <td>
                                                     {getProductName(item.product)}
                                                 </td>
@@ -1018,41 +952,32 @@ export default function Sales() {
                                                         Number(item.selling_price)
                                                     )}
                                                 </td>
-
                                             </tr>
                                         ))}
-
                                         </tbody>
                                     </table>
                                 </div>
 
-                                <div className="d-flex justify-content-between align-items-center bg-light p-3 rounded">
-
-                                    <strong>Transaction Total</strong>
-
-                                    <h5 className="fw-bold text-success mb-0">
+                                <div className="sales-modal-total">
+                                    <span>Transaction Total</span>
+                                    <strong>
                                         {formatMoney(selectedSale.total_amount)}
-                                    </h5>
-
+                                    </strong>
                                 </div>
                             </div>
 
                             <div className="modal-footer">
-
                                 <button
-                                    className="btn btn-secondary"
+                                    className="btn btn-light"
                                     onClick={() => setSelectedSale(null)}
                                 >
                                     Close
                                 </button>
-
                             </div>
-
                         </div>
                     </div>
                 </div>
             )}
-
         </div>
     );
 }

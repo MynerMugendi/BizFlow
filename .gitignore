@@ -9,6 +9,7 @@ venv/
 
 # Django database
 *.sqlite3
+backups/
 
 # Environment secrets
 .env
@@ -23,3 +24,5 @@ frontend/dist/
 
 # Logs
 *.log
+# Django collected static files
+staticfiles/
