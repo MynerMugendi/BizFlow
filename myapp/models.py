@@ -12,6 +12,7 @@ class Business(models.Model):
     phone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
     location = models.CharField(max_length=200, blank=True)
+    low_stock_threshold = models.PositiveIntegerField(default=5)
 
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
@@ -149,6 +150,36 @@ class Sale(models.Model):
         default=0
     )
 
+
+    class PaymentMethod(models.TextChoices):
+        CASH = "CASH", "Cash"
+        MPESA = "MPESA", "M-Pesa"
+
+    class PaymentStatus(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        PAID = "PAID", "Paid"
+        FAILED = "FAILED", "Failed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    payment_method = models.CharField(
+        max_length=10,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.CASH
+    )
+
+    payment_status = models.CharField(
+        max_length=15,
+        choices=PaymentStatus.choices,
+        default=PaymentStatus.PAID,
+        db_index=True
+    )
+
+    paid_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+
     def __str__(self):
         return f"Sale {self.id}"
 
@@ -259,3 +290,113 @@ class Customer(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+# =====================================
+# MPESA PAYMENT
+# =====================================
+
+class MpesaPayment(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SUCCESSFUL = "SUCCESSFUL", "Successful"
+        FAILED = "FAILED", "Failed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    business = models.ForeignKey(
+        Business,
+        on_delete=models.PROTECT,
+        related_name="mpesa_payments"
+    )
+
+    sale = models.ForeignKey(
+        Sale,
+        on_delete=models.PROTECT,
+        related_name="mpesa_payments"
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="initiated_mpesa_payments"
+    )
+
+    phone_number = models.CharField(max_length=20)
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2
+    )
+
+    status = models.CharField(
+        max_length=15,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True
+    )
+
+    merchant_request_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True
+    )
+
+    checkout_request_id = models.CharField(
+        max_length=100,
+        unique=True,
+        blank=True,
+        null=True
+    )
+
+    mpesa_receipt_number = models.CharField(
+        max_length=50,
+        unique=True,
+        blank=True,
+        null=True
+    )
+
+    result_code = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True
+    )
+
+    result_description = models.TextField(blank=True)
+
+    callback_payload = models.JSONField(
+        default=dict,
+        blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    paid_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["business", "status"],
+                name="mpesa_business_status_idx"
+            ),
+            models.Index(
+                fields=["sale", "status"],
+                name="mpesa_sale_status_idx"
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"M-Pesa Payment {self.id} - "
+            f"{self.status} - KSh {self.amount}"
+        )
+

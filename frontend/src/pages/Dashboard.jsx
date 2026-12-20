@@ -1,9 +1,9 @@
+
 import "../CSS/Dashboard.css";
 import { useEffect, useState } from "react";
 import API from "../services/api";
 
 const KENYA_TIMEZONE = "Africa/Nairobi";
-const LOW_STOCK_LIMIT = 5;
 
 function getKenyaDate(date) {
     return new Intl.DateTimeFormat("en-CA", {
@@ -48,6 +48,7 @@ export default function Dashboard() {
     const [sales, setSales] = useState([]);
     const [products, setProducts] = useState([]);
     const [expenses, setExpenses] = useState([]);
+    const [lowStockThreshold, setLowStockThreshold] = useState(5);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -61,11 +62,13 @@ export default function Dashboard() {
                     salesResponse,
                     productsResponse,
                     expensesResponse,
+                    settingsResponse,
                 ] = await Promise.all([
                     API.get("reports/profit/"),
                     API.get("sales/"),
                     API.get("products/"),
                     API.get("expenses/"),
+                    API.get("settings/"),
                 ]);
 
                 if (!mounted) return;
@@ -74,6 +77,10 @@ export default function Dashboard() {
                 setSales(getArray(salesResponse.data));
                 setProducts(getArray(productsResponse.data));
                 setExpenses(getArray(expensesResponse.data));
+
+                setLowStockThreshold(
+                    Number(settingsResponse.data.low_stock_threshold ?? 5)
+                );
             } catch (err) {
                 console.error("Dashboard loading error:", err);
 
@@ -134,7 +141,8 @@ export default function Dashboard() {
     const todayNetProfit = todayGrossProfit - todayExpenses;
 
     const lowStockProducts = products.filter(
-        (product) => Number(product.quantity || 0) <= LOW_STOCK_LIMIT
+        (product) =>
+            Number(product.quantity || 0) <= lowStockThreshold
     );
 
     const recentSales = [...sales]
@@ -294,7 +302,9 @@ export default function Dashboard() {
                 <div className="dashboard-section-heading">
                     <div>
                         <h2>Overall Business Performance</h2>
-                        <p>Your financial performance across recorded business activity.</p>
+                        <p>
+                            Your financial performance across recorded business activity.
+                        </p>
                     </div>
                     <span className="dashboard-period-label">
                         <i className="bi bi-bar-chart-line"></i>
@@ -331,7 +341,9 @@ export default function Dashboard() {
 
                 <div className="dashboard-net-copy">
                     <h2>Today's Net Profit</h2>
-                    <p>Today's gross profit after deducting today's expenses.</p>
+                    <p>
+                        Today's gross profit after deducting today's expenses.
+                    </p>
                 </div>
 
                 <div
@@ -439,7 +451,9 @@ export default function Dashboard() {
                                 <i className="bi bi-check-circle"></i>
                             </span>
                             <h3>Stock levels look good</h3>
-                            <p>All products have more than 5 base units in stock.</p>
+                            <p>
+                                All products have more than {lowStockThreshold} base units in stock.
+                            </p>
                         </div>
                     ) : (
                         <div className="dashboard-stock-list">
@@ -466,7 +480,7 @@ export default function Dashboard() {
 
                     <div className="dashboard-stock-note">
                         <i className="bi bi-info-circle"></i>
-                        Low stock means 5 or fewer base units.
+                        Low stock means {lowStockThreshold} or fewer base units.
                     </div>
                 </section>
             </div>

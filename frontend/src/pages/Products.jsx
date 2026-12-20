@@ -15,6 +15,7 @@ const emptyForm = {
 
 export default function Products() {
     const [products, setProducts] = useState([]);
+    const [lowStockThreshold, setLowStockThreshold] = useState(5);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
@@ -33,11 +34,25 @@ export default function Products() {
             setLoading(true);
             setError("");
 
-            const response = await API.get("products/");
-            setProducts(response.data);
+            const [productsResponse, settingsResponse] = await Promise.all([
+                API.get("products/"),
+                API.get("settings/"),
+            ]);
+
+            const productData = productsResponse.data;
+
+            setProducts(
+                Array.isArray(productData)
+                    ? productData
+                    : productData?.results || []
+            );
+
+            setLowStockThreshold(
+                Number(settingsResponse.data.low_stock_threshold ?? 5)
+            );
         } catch (err) {
             console.error(err);
-            setError("Could not load products.");
+            setError("Could not load products or business settings.");
         } finally {
             setLoading(false);
         }
@@ -56,8 +71,16 @@ export default function Products() {
     );
 
     const lowStockCount = useMemo(
+        () => products.filter((product) => {
+            const quantity = Number(product.quantity || 0);
+            return quantity > 0 && quantity <= lowStockThreshold;
+        }).length,
+        [products, lowStockThreshold]
+    );
+
+    const outOfStockCount = useMemo(
         () => products.filter(
-            (product) => Number(product.quantity) <= 5
+            (product) => Number(product.quantity || 0) <= 0
         ).length,
         [products]
     );
@@ -300,6 +323,29 @@ export default function Products() {
         setMessage("");
     }
 
+    function getStockStatus(quantity) {
+        const stock = Number(quantity || 0);
+
+        if (stock <= 0) {
+            return {
+                label: "Out of Stock",
+                className: "out",
+            };
+        }
+
+        if (stock <= lowStockThreshold) {
+            return {
+                label: "Low Stock",
+                className: "low",
+            };
+        }
+
+        return {
+            label: "In Stock",
+            className: "normal",
+        };
+    }
+
     return (
         <div className="container-fluid px-0 products-page">
 
@@ -403,7 +449,10 @@ export default function Products() {
                         <div>
                             <span>Low Stock</span>
                             <h3>{lowStockCount}</h3>
-                            <small>Products with 5 units or less</small>
+                            <small>
+                                {lowStockThreshold} or fewer units
+                                (excluding out-of-stock products)
+                            </small>
                         </div>
                     </div>
                 </div>
@@ -425,6 +474,16 @@ export default function Products() {
                 </div>
 
             </div>
+
+            {/* Additional stock summary */}
+            {outOfStockCount > 0 && (
+                <div className="alert alert-danger d-flex align-items-center gap-2 mb-4">
+                    <i className="bi bi-exclamation-octagon-fill"></i>
+                    <span>
+                        {outOfStockCount} product(s) are currently out of stock.
+                    </span>
+                </div>
+            )}
 
             {/* Add product */}
             {showForm && (
@@ -820,7 +879,7 @@ export default function Products() {
                             <tbody>
                             {products.map((product) => {
                                 const quantity = Number(product.quantity || 0);
-                                const isLow = quantity <= 5;
+                                const stockStatus = getStockStatus(quantity);
 
                                 return (
                                     <tr key={product.id}>
@@ -857,13 +916,16 @@ export default function Products() {
 
                                         <td>
                                             <div className="stock-cell">
-                                                    <span className={`stock-indicator ${isLow ? "low" : "normal"}`}>
-                                                        {isLow ? "Low Stock" : "In Stock"}
+                                                    <span
+                                                        className={`stock-indicator ${stockStatus.className}`}
+                                                    >
+                                                        {stockStatus.label}
                                                     </span>
 
                                                 <strong>
                                                     {formatQuantity(quantity)}
                                                 </strong>
+
                                                 <small>
                                                     {product.base_unit || "piece"}
                                                 </small>

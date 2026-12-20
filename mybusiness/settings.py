@@ -38,6 +38,28 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# M-Pesa Daraja Configuration
+MPESA_ENVIRONMENT = os.getenv("MPESA_ENVIRONMENT", "sandbox").lower()
+
+MPESA_CONSUMER_KEY = os.getenv("MPESA_CONSUMER_KEY", "EGbBxuwszEaZ0BWC5KAUi23n1BGRz47EZEZD0XnDG3iKU6jq")
+MPESA_CONSUMER_SECRET = os.getenv("MPESA_CONSUMER_SECRET", "rB7NxBAivimcrgiynm5wFFolpnXbh3Va3KttohQdR5zKTJGUrUJ4bbjJtMaWR9VA")
+
+MPESA_SHORTCODE = os.getenv("MPESA_SHORTCODE", "174379")
+MPESA_PASSKEY = os.getenv("MPESA_PASSKEY", "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919")
+
+MPESA_BASE_URL = (
+    "https://sandbox.safaricom.co.ke"
+    if MPESA_ENVIRONMENT == "sandbox"
+    else "https://api.safaricom.co.ke"
+)
+
+MPESA_CALLBACK_URL = os.getenv("MPESA_CALLBACK_URL", "")
+
+MPESA_TRANSACTION_TYPE = os.getenv(
+    "MPESA_TRANSACTION_TYPE",
+    "CustomerPayBillOnline"
+)
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/

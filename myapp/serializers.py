@@ -2,9 +2,12 @@
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
+
 from rest_framework import serializers
 
 from .models import (
+    Business,
     Product,
     ProductUnit,
     Sale,
@@ -13,6 +16,10 @@ from .models import (
     Customer,
 )
 
+
+# =====================================
+# PRODUCT UNIT SERIALIZER
+# =====================================
 
 class ProductUnitSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(required=False)
@@ -36,7 +43,31 @@ class ProductUnitSerializer(serializers.ModelSerializer):
         return value
 
 
+# =====================================
+# BUSINESS SERIALIZER
+# =====================================
+
+class BusinessSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Business
+        fields = [
+            "id",
+            "name",
+            "phone",
+            "email",
+            "location",
+            "low_stock_threshold",
+        ]
+        read_only_fields = ["id"]
+
+
+# =====================================
+# PRODUCT SERIALIZER
+# =====================================
+
 class ProductSerializer(serializers.ModelSerializer):
+
     selling_options = ProductUnitSerializer(
         many=True,
         required=False
@@ -59,6 +90,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+
         selling_options_data = validated_data.pop(
             "selling_options", []
         )
@@ -66,7 +98,9 @@ class ProductSerializer(serializers.ModelSerializer):
         product = Product.objects.create(**validated_data)
 
         for option_data in selling_options_data:
+
             option_data.pop("id", None)
+
             ProductUnit.objects.create(
                 product=product,
                 **option_data
@@ -76,6 +110,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+
         selling_options_data = validated_data.pop(
             "selling_options", None
         )
@@ -87,19 +122,25 @@ class ProductSerializer(serializers.ModelSerializer):
             return instance
 
         existing_ids = set(
-            instance.selling_options.values_list("id", flat=True)
+            instance.selling_options.values_list(
+                "id",
+                flat=True
+            )
         )
 
         submitted_ids = set()
 
         for option_data in selling_options_data:
+
             option_id = option_data.pop("id", None)
 
             if option_id is not None:
+
                 if option_id not in existing_ids:
                     raise serializers.ValidationError({
                         "selling_options":
-                        f"Selling option ID {option_id} does not belong to this product."
+                        f"Selling option ID {option_id} "
+                        "does not belong to this product."
                     })
 
                 if option_id in submitted_ids:
@@ -116,6 +157,7 @@ class ProductSerializer(serializers.ModelSerializer):
                 ).update(**option_data)
 
             else:
+
                 ProductUnit.objects.create(
                     product=instance,
                     **option_data
@@ -129,23 +171,49 @@ class ProductSerializer(serializers.ModelSerializer):
         return instance
 
 
+# =====================================
+# EXPENSE SERIALIZER
+# =====================================
+
 class ExpenseSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = Expense
         fields = "__all__"
-        read_only_fields = ("id", "business", "date_recorded")
 
+        read_only_fields = (
+            "id",
+            "business",
+            "date_recorded",
+        )
+
+
+# =====================================
+# CUSTOMER SERIALIZER
+# =====================================
 
 class CustomerSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = Customer
         fields = "__all__"
-        read_only_fields = ("id", "business", "date_added")
 
+        read_only_fields = (
+            "id",
+            "business",
+            "date_added",
+        )
+
+
+# =====================================
+# SALE ITEM SERIALIZER
+# =====================================
 
 class SaleItemSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = SaleItem
+
         fields = [
             "product",
             "product_unit",
@@ -153,34 +221,73 @@ class SaleItemSerializer(serializers.ModelSerializer):
             "selling_price",
             "buying_price",
         ]
-        read_only_fields = ["selling_price", "buying_price"]
+
+        read_only_fields = [
+            "selling_price",
+            "buying_price",
+        ]
 
     def validate_quantity(self, value):
+
         if value <= 0:
             raise serializers.ValidationError(
                 "Quantity sold must be greater than zero."
             )
+
         return value
 
 
+# =====================================
+# SALE SERIALIZER
+# =====================================
+
 class SaleSerializer(serializers.ModelSerializer):
+
     items = SaleItemSerializer(many=True)
 
     class Meta:
         model = Sale
+
         fields = [
             "id",
             "date_sold",
             "total_amount",
+            "payment_method",
+            "payment_status",
             "items",
         ]
+
         read_only_fields = [
             "id",
             "date_sold",
             "total_amount",
+            "payment_status",
         ]
 
+    # ---------------------------------
+    # VALIDATE PAYMENT METHOD
+    # ---------------------------------
+
+    def validate_payment_method(self, value):
+
+        allowed_methods = [
+            Sale.PaymentMethod.CASH,
+            Sale.PaymentMethod.MPESA,
+        ]
+
+        if value not in allowed_methods:
+            raise serializers.ValidationError(
+                "Select either CASH or MPESA."
+            )
+
+        return value
+
+    # ---------------------------------
+    # VALIDATE SALE ITEMS
+    # ---------------------------------
+
     def validate_items(self, items):
+
         business = self.context.get("business")
 
         if business is None:
@@ -194,6 +301,7 @@ class SaleSerializer(serializers.ModelSerializer):
             )
 
         for item in items:
+
             product = item["product"]
 
             if product.business_id != business.id:
@@ -214,8 +322,13 @@ class SaleSerializer(serializers.ModelSerializer):
 
         return items
 
+    # ---------------------------------
+    # CREATE SALE
+    # ---------------------------------
+
     @transaction.atomic
     def create(self, validated_data):
+
         items_data = validated_data.pop("items")
 
         business = validated_data.pop(
@@ -226,6 +339,11 @@ class SaleSerializer(serializers.ModelSerializer):
         created_by = validated_data.pop(
             "created_by",
             self.context.get("user")
+        )
+
+        payment_method = validated_data.pop(
+            "payment_method",
+            Sale.PaymentMethod.CASH
         )
 
         if business is None:
@@ -239,16 +357,23 @@ class SaleSerializer(serializers.ModelSerializer):
         remaining_stock = {}
         sale_items = []
 
+        # ---------------------------------
+        # VALIDATE STOCK AND CALCULATE TOTAL
+        # ---------------------------------
+
         for item in items_data:
+
             product_id = item["product"].id
 
-            # Lock each product once and verify its business.
+            # Lock each product once.
             if product_id not in locked_products:
+
                 try:
                     product = Product.objects.select_for_update().get(
                         id=product_id,
                         business=business
                     )
+
                 except Product.DoesNotExist:
                     raise serializers.ValidationError(
                         "A selected product does not belong "
@@ -268,12 +393,18 @@ class SaleSerializer(serializers.ModelSerializer):
                 else None
             )
 
+            # ---------------------------------
+            # HANDLE SELLING OPTIONS
+            # ---------------------------------
+
             if product_unit_id:
+
                 try:
                     product_unit = ProductUnit.objects.select_for_update().get(
                         id=product_unit_id,
                         product=product
                     )
+
                 except ProductUnit.DoesNotExist:
                     raise serializers.ValidationError(
                         "The selected selling option does not "
@@ -288,6 +419,7 @@ class SaleSerializer(serializers.ModelSerializer):
                     )
 
                 stock_to_deduct = quantity * conversion
+
                 selling_price = product_unit.selling_price
 
                 buying_price = (
@@ -295,20 +427,33 @@ class SaleSerializer(serializers.ModelSerializer):
                 ).quantize(Decimal("0.01"))
 
             else:
+
                 product_unit = None
+
                 stock_to_deduct = quantity
+
                 selling_price = product.selling_price
+
                 buying_price = product.buying_price
+
+            # ---------------------------------
+            # CHECK AVAILABLE STOCK
+            # ---------------------------------
 
             available_stock = remaining_stock[product_id]
 
             if stock_to_deduct > available_stock:
                 raise serializers.ValidationError(
                     f"Not enough stock for {product.name}. "
-                    f"Available: {available_stock} {product.base_unit}."
+                    f"Available: {available_stock} "
+                    f"{product.base_unit}."
                 )
 
             remaining_stock[product_id] -= stock_to_deduct
+
+            # ---------------------------------
+            # CALCULATE SALE TOTAL
+            # ---------------------------------
 
             total_amount += quantity * selling_price
 
@@ -320,15 +465,39 @@ class SaleSerializer(serializers.ModelSerializer):
                 "buying_price": buying_price,
             })
 
-        # Create the sale under the authenticated user's business.
+        # ---------------------------------
+        # DETERMINE PAYMENT STATUS
+        # ---------------------------------
+
+        if payment_method == Sale.PaymentMethod.MPESA:
+
+            payment_status = Sale.PaymentStatus.PENDING
+            paid_at = None
+
+        else:
+
+            payment_status = Sale.PaymentStatus.PAID
+            paid_at = timezone.now()
+
+        # ---------------------------------
+        # CREATE SALE
+        # ---------------------------------
+
         sale = Sale.objects.create(
             business=business,
             created_by=created_by,
             total_amount=total_amount,
+            payment_method=payment_method,
+            payment_status=payment_status,
+            paid_at=paid_at,
         )
 
-        # Save the sale items.
+        # ---------------------------------
+        # SAVE SALE ITEMS
+        # ---------------------------------
+
         for item in sale_items:
+
             SaleItem.objects.create(
                 sale=sale,
                 product=item["product"],
@@ -338,9 +507,18 @@ class SaleSerializer(serializers.ModelSerializer):
                 buying_price=item["buying_price"],
             )
 
-        # Update stock only after all items pass validation.
+        # ---------------------------------
+        # RESERVE / DEDUCT STOCK
+        # ---------------------------------
+
+        # CASH: stock is deducted for a completed sale.
+        # MPESA: stock is reserved while payment is pending.
+        # Failed M-Pesa payments must restore the reserved stock.
+
         for product_id, product in locked_products.items():
+
             product.quantity = remaining_stock[product_id]
+
             product.save(update_fields=["quantity"])
 
         return sale

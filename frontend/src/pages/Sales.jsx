@@ -49,6 +49,17 @@ function formatReportDate(date) {
     });
 }
 
+function getPaymentStatusLabel(status) {
+    const labels = {
+        PAID: "Paid",
+        PENDING: "Pending",
+        FAILED: "Failed",
+        CANCELLED: "Cancelled",
+    };
+
+    return labels[status] || status || "Unknown";
+}
+
 export default function Sales() {
     const [products, setProducts] = useState([]);
     const [sales, setSales] = useState([]);
@@ -56,6 +67,12 @@ export default function Sales() {
     const [selectedProduct, setSelectedProduct] = useState("");
     const [selectedUnit, setSelectedUnit] = useState("");
     const [quantity, setQuantity] = useState("");
+
+    const [paymentMethod, setPaymentMethod] = useState("CASH");
+    const [phoneNumber, setPhoneNumber] = useState("");
+
+    const [activePaymentSaleId, setActivePaymentSaleId] = useState(null);
+    const [paymentStatus, setPaymentStatus] = useState("");
 
     const [selectedDate, setSelectedDate] = useState(
         getKenyaDate(new Date())
@@ -101,6 +118,72 @@ export default function Sales() {
         fetchData();
     }, []);
 
+    // Automatically check an active M-Pesa payment.
+    useEffect(() => {
+        if (!activePaymentSaleId) return;
+
+        let stopped = false;
+        let timeoutId;
+
+        async function checkPayment() {
+            try {
+                const response = await API.get("mpesa/status/", {
+                    params: {
+                        sale_id: activePaymentSaleId,
+                    },
+                });
+
+                if (stopped) return;
+
+                const currentStatus = response.data.status;
+
+                setPaymentStatus(currentStatus);
+
+                if (currentStatus === "SUCCESSFUL") {
+                    setActivePaymentSaleId(null);
+                    setMessage(
+                        `M-Pesa payment successful for Sale #${activePaymentSaleId}. Receipt: ${
+                            response.data.receipt_number || "Confirmed"
+                        }`
+                    );
+                    await fetchData();
+                    return;
+                }
+
+                if (
+                    currentStatus === "FAILED" ||
+                    currentStatus === "CANCELLED"
+                ) {
+                    setActivePaymentSaleId(null);
+
+                    setError(
+                        currentStatus === "CANCELLED"
+                            ? "The customer cancelled the M-Pesa payment."
+                            : "M-Pesa payment failed. The sale was not completed."
+                    );
+
+                    await fetchData();
+                    return;
+                }
+
+                timeoutId = setTimeout(checkPayment, 3000);
+            } catch (err) {
+                console.error("Payment status check failed:", err);
+
+                if (!stopped) {
+                    timeoutId = setTimeout(checkPayment, 5000);
+                }
+            }
+        }
+
+        checkPayment();
+
+        return () => {
+            stopped = true;
+            clearTimeout(timeoutId);
+        };
+    }, [activePaymentSaleId]);
+
     // Selected product.
     const product = products.find(
         (item) => item.id === Number(selectedProduct)
@@ -109,29 +192,24 @@ export default function Sales() {
     // Selling options.
     const sellingOptions = product?.selling_options || [];
 
-    // Base unit selection.
     const isBaseUnitSelected = selectedUnit === "base";
 
-    // Selected selling option.
     const selectedSellingOption = sellingOptions.find(
         (option) => option.id === Number(selectedUnit)
     );
 
-    // Price per portion.
     const unitPrice = isBaseUnitSelected
         ? Number(product?.selling_price || 0)
         : selectedSellingOption
             ? Number(selectedSellingOption.selling_price)
             : 0;
 
-    // Stock consumed by one portion.
     const stockPerPortion = isBaseUnitSelected
         ? 1
         : selectedSellingOption
             ? Number(selectedSellingOption.quantity)
             : 0;
 
-    // Maximum portions available.
     const maximumPortions =
         product && stockPerPortion > 0
             ? Math.floor(
@@ -140,7 +218,6 @@ export default function Sales() {
             )
             : 0;
 
-    // Expected total.
     const total = unitPrice * Number(quantity || 0);
 
     // Product name lookup.
@@ -178,20 +255,23 @@ export default function Sales() {
         return `${formatQuantity(item.quantity)} ${baseUnit}`.trim();
     }
 
-    // Daily sales.
+    // Daily sales include all transactions.
     const dailySales = sales.filter(
         (sale) =>
             getKenyaDate(new Date(sale.date_sold)) === selectedDate
     );
 
-    // Daily revenue.
-    const dailyRevenue = dailySales.reduce(
+    // Only paid transactions contribute to revenue.
+    const completedDailySales = dailySales.filter(
+        (sale) => sale.payment_status === "PAID"
+    );
+
+    const dailyRevenue = completedDailySales.reduce(
         (sum, sale) => sum + Number(sale.total_amount),
         0
     );
 
-    // Daily portions sold.
-    const dailyItems = dailySales.reduce(
+    const dailyItems = completedDailySales.reduce(
         (sum, sale) =>
             sum +
             sale.items.reduce(
@@ -201,7 +281,6 @@ export default function Sales() {
         0
     );
 
-    // Sort sales newest first.
     const sortedDailySales = [...dailySales].sort(
         (a, b) => new Date(b.date_sold) - new Date(a.date_sold)
     );
@@ -240,6 +319,11 @@ export default function Sales() {
             return;
         }
 
+        if (paymentMethod === "MPESA" && !phoneNumber.trim()) {
+            setError("Enter the customer's M-Pesa phone number.");
+            return;
+        }
+
         try {
             setSubmitting(true);
 
@@ -252,13 +336,13 @@ export default function Sales() {
                 saleItem.product_unit = selectedSellingOption.id;
             }
 
+            // Create the sale with the selected payment method.
             const response = await API.post("sales/", {
                 items: [saleItem],
+                payment_method: paymentMethod,
             });
 
-            setMessage(
-                `Sale recorded successfully! Sale ID: ${response.data.id}`
-            );
+            const saleId = response.data.id;
 
             setQuantity("");
             setSelectedProduct("");
@@ -266,7 +350,52 @@ export default function Sales() {
 
             setSelectedDate(getKenyaDate(new Date()));
 
-            await fetchData();
+            if (paymentMethod === "CASH") {
+                setMessage(
+                    `Cash sale recorded successfully! Sale ID: ${saleId}`
+                );
+
+                await fetchData();
+                return;
+            }
+
+            // Start tracking payment before making the STK request.
+            setActivePaymentSaleId(saleId);
+            setPaymentStatus("PENDING");
+
+            try {
+                const mpesaResponse = await API.post(
+                    "mpesa/initiate/",
+                    {
+                        sale_id: saleId,
+                        phone_number: phoneNumber.trim(),
+                    }
+                );
+
+                setMessage(
+                    mpesaResponse.data.customer_message ||
+                    `STK Push sent for Sale #${saleId}. Ask the customer to check their phone and enter their M-Pesa PIN.`
+                );
+
+                setPhoneNumber("");
+                await fetchData();
+
+            } catch (mpesaError) {
+                console.error("M-Pesa initiation error:", mpesaError);
+
+                // Keep checking because a network failure does not
+                // necessarily mean Safaricom rejected the request.
+                setMessage(
+                    `Sale #${saleId} has been recorded. We could not confirm the STK Push response. Checking payment status...`
+                );
+
+                setError(
+                    "The STK Push response could not be confirmed. Do not create another sale or retry payment yet."
+                );
+
+                await fetchData();
+            }
+
         } catch (err) {
             console.error(err);
 
@@ -279,6 +408,7 @@ export default function Sales() {
                         ? JSON.stringify(responseData)
                         : "Could not record sale. Please try again."
             );
+
         } finally {
             setSubmitting(false);
         }
@@ -296,7 +426,6 @@ export default function Sales() {
     return (
         <div className="container-fluid px-0 sales-page">
 
-            {/* PRINT STYLES */}
             <style>{`
                 .daily-print-report {
                     display: none;
@@ -372,12 +501,12 @@ export default function Sales() {
                 <table className="mb-4">
                     <tbody>
                     <tr>
-                        <th>Total Revenue</th>
+                        <th>Total Paid Revenue</th>
                         <td>{formatMoney(dailyRevenue)}</td>
                     </tr>
                     <tr>
-                        <th>Number of Transactions</th>
-                        <td>{dailySales.length}</td>
+                        <th>Completed Transactions</th>
+                        <td>{completedDailySales.length}</td>
                     </tr>
                     <tr>
                         <th>Total Portions Sold</th>
@@ -397,6 +526,10 @@ export default function Sales() {
                         <div key={sale.id} className="mb-4">
                             <h6 className="fw-bold">Sale #{sale.id}</h6>
                             <p>Date & Time: {formatDateTime(sale.date_sold)}</p>
+                            <p>
+                                Payment: {sale.payment_method} —{" "}
+                                {getPaymentStatusLabel(sale.payment_status)}
+                            </p>
 
                             <table>
                                 <thead>
@@ -439,7 +572,7 @@ export default function Sales() {
 
                 <div className="text-end">
                     <h4 className="fw-bold">
-                        TOTAL DAILY SALES: {formatMoney(dailyRevenue)}
+                        TOTAL PAID REVENUE: {formatMoney(dailyRevenue)}
                     </h4>
                 </div>
 
@@ -506,6 +639,27 @@ export default function Sales() {
                 </div>
             )}
 
+            {/* PAYMENT STATUS */}
+            {activePaymentSaleId && (
+                <div className="alert alert-info no-print">
+                    <div className="d-flex align-items-center gap-2">
+                        <div className="spinner-border spinner-border-sm"></div>
+                        <strong>M-Pesa payment awaiting confirmation</strong>
+                    </div>
+
+                    <p className="mb-1 mt-2">
+                        Sale #{activePaymentSaleId} —{" "}
+                        {getPaymentStatusLabel(paymentStatus)}
+                    </p>
+
+                    <small>
+                        Ask the customer to check their phone and complete
+                        the M-Pesa prompt. This page is checking the payment
+                        status automatically.
+                    </small>
+                </div>
+            )}
+
             {/* DAILY SALES OVERVIEW */}
             <section className="sales-overview-panel no-print">
                 <div className="sales-section-heading">
@@ -533,9 +687,9 @@ export default function Sales() {
                                 <i className="bi bi-cash-stack"></i>
                             </div>
                             <div>
-                                <span>Total Revenue</span>
+                                <span>Total Paid Revenue</span>
                                 <h3>{formatMoney(dailyRevenue)}</h3>
-                                <small>Sales recorded on selected date</small>
+                                <small>Completed payments only</small>
                             </div>
                         </div>
                     </div>
@@ -546,9 +700,9 @@ export default function Sales() {
                                 <i className="bi bi-receipt"></i>
                             </div>
                             <div>
-                                <span>Transactions</span>
-                                <h3>{dailySales.length}</h3>
-                                <small>Completed sales</small>
+                                <span>Completed Transactions</span>
+                                <h3>{completedDailySales.length}</h3>
+                                <small>Successfully paid sales</small>
                             </div>
                         </div>
                     </div>
@@ -561,7 +715,7 @@ export default function Sales() {
                             <div>
                                 <span>Portions Sold</span>
                                 <h3>{formatQuantity(dailyItems)}</h3>
-                                <small>Total portions sold</small>
+                                <small>From completed sales</small>
                             </div>
                         </div>
                     </div>
@@ -592,7 +746,7 @@ export default function Sales() {
 
                     <div>
                         <h5>Record a New Sale</h5>
-                        <p>Choose a product, selling unit and quantity.</p>
+                        <p>Choose a product, selling unit, quantity and payment method.</p>
                     </div>
                 </div>
 
@@ -718,6 +872,53 @@ export default function Sales() {
                             </div>
                         </div>
 
+                        {/* PAYMENT METHOD */}
+                        <div className="row g-3 mt-2">
+                            <div className="col-12 col-md-4">
+                                <label className="form-label">
+                                    Payment Method
+                                </label>
+
+                                <select
+                                    className="form-select sales-input"
+                                    value={paymentMethod}
+                                    onChange={(e) => {
+                                        setPaymentMethod(e.target.value);
+                                        setError("");
+                                    }}
+                                    required
+                                >
+                                    <option value="CASH">Cash</option>
+                                    <option value="MPESA">M-Pesa</option>
+                                </select>
+                            </div>
+
+                            {paymentMethod === "MPESA" && (
+                                <div className="col-12 col-md-5">
+                                    <label className="form-label">
+                                        Customer M-Pesa Phone Number
+                                    </label>
+
+                                    <input
+                                        type="tel"
+                                        className="form-control sales-input"
+                                        placeholder="e.g. 07XXXXXXXX"
+                                        value={phoneNumber}
+                                        onChange={(e) => {
+                                            setPhoneNumber(e.target.value);
+                                            setError("");
+                                        }}
+                                        required
+                                    />
+
+                                    <small className="sales-field-hint">
+                                        Enter the number that should receive
+                                        the STK Push.
+                                    </small>
+                                </div>
+                            )}
+                        </div>
+
                         {/* STOCK INFORMATION */}
                         {product && (
                             <div className="sales-stock-panel">
@@ -772,7 +973,8 @@ export default function Sales() {
                                 disabled={
                                     submitting ||
                                     !product ||
-                                    !selectedUnit
+                                    !selectedUnit ||
+                                    Boolean(activePaymentSaleId)
                                 }
                             >
                                 {submitting ? (
@@ -780,10 +982,15 @@ export default function Sales() {
                                         <span className="spinner-border spinner-border-sm me-2"></span>
                                         Recording Sale...
                                     </>
+                                ) : paymentMethod === "MPESA" ? (
+                                    <>
+                                        <i className="bi bi-phone me-2"></i>
+                                        Record Sale & Send STK Push
+                                    </>
                                 ) : (
                                     <>
                                         <i className="bi bi-check-circle me-2"></i>
-                                        Complete Sale
+                                        Complete Cash Sale
                                     </>
                                 )}
                             </button>
@@ -827,6 +1034,8 @@ export default function Sales() {
                             <tr>
                                 <th>Sale ID</th>
                                 <th>Date & Time</th>
+                                <th>Payment</th>
+                                <th>Status</th>
                                 <th>Portions</th>
                                 <th>Total Amount</th>
                                 <th className="text-center">Action</th>
@@ -854,6 +1063,20 @@ export default function Sales() {
                                                 <i className="bi bi-calendar3"></i>
                                                 {formatDateTime(sale.date_sold)}
                                             </div>
+                                        </td>
+
+                                        <td>{sale.payment_method || "CASH"}</td>
+
+                                        <td>
+                                                <span className={`badge ${
+                                                    sale.payment_status === "PAID"
+                                                        ? "bg-success"
+                                                        : sale.payment_status === "PENDING"
+                                                            ? "bg-warning text-dark"
+                                                            : "bg-danger"
+                                                }`}>
+                                                    {getPaymentStatusLabel(sale.payment_status)}
+                                                </span>
                                         </td>
 
                                         <td>
@@ -900,9 +1123,11 @@ export default function Sales() {
                                     <span className="sales-modal-label">
                                         TRANSACTION DETAILS
                                     </span>
+
                                     <h5 className="modal-title fw-bold">
                                         Sale #{selectedSale.id}
                                     </h5>
+
                                     <small className="text-secondary">
                                         {formatDateTime(selectedSale.date_sold)}
                                     </small>
@@ -916,6 +1141,18 @@ export default function Sales() {
                             </div>
 
                             <div className="modal-body">
+                                <div className="mb-3">
+                                    <p className="mb-1">
+                                        <strong>Payment method:</strong>{" "}
+                                        {selectedSale.payment_method || "CASH"}
+                                    </p>
+
+                                    <p className="mb-0">
+                                        <strong>Payment status:</strong>{" "}
+                                        {getPaymentStatusLabel(selectedSale.payment_status)}
+                                    </p>
+                                </div>
+
                                 <h6 className="fw-bold mb-3">
                                     Products Purchased
                                 </h6>

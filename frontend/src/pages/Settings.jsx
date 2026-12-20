@@ -1,18 +1,50 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import API from "../services/api";
 import "../CSS/Settings.css";
 
 export default function Settings() {
     const [business, setBusiness] = useState({
-        name: "My Business",
+        name: "",
         phone: "",
         email: "",
         location: "",
-        currency: "KSh",
-        lowStock: 5,
+        low_stock_threshold: 5,
     });
 
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
+    const [messageType, setMessageType] = useState("success");
+
+    useEffect(() => {
+        const fetchSettings = async () => {
+            try {
+                const response = await API.get("settings/");
+
+                setBusiness({
+                    name: response.data.name || "",
+                    phone: response.data.phone || "",
+                    email: response.data.email || "",
+                    location: response.data.location || "",
+                    low_stock_threshold:
+                        response.data.low_stock_threshold ?? 5,
+                });
+            } catch (error) {
+                console.error("Settings loading error:", error);
+
+                setMessage(
+                    error.response?.data?.detail ||
+                    "Could not load business settings."
+                );
+                setMessageType("danger");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchSettings();
+    }, []);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -23,10 +55,76 @@ export default function Settings() {
         }));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        setMessage("Settings saved successfully.");
+
+        const threshold = Number(business.low_stock_threshold);
+
+        if (!Number.isInteger(threshold) || threshold < 1) {
+            setMessage("Low-stock threshold must be a whole number greater than zero.");
+            setMessageType("danger");
+            return;
+        }
+
+        setSaving(true);
+        setMessage("");
+
+        try {
+            const response = await API.put("settings/", {
+                name: business.name,
+                phone: business.phone,
+                email: business.email,
+                location: business.location,
+                low_stock_threshold: threshold,
+            });
+
+            setBusiness({
+                name: response.data.name || "",
+                phone: response.data.phone || "",
+                email: response.data.email || "",
+                location: response.data.location || "",
+                low_stock_threshold:
+                    response.data.low_stock_threshold ?? threshold,
+            });
+
+            setMessage("Business settings saved successfully.");
+            setMessageType("success");
+        } catch (error) {
+            console.error("Settings saving error:", error);
+
+            if (error.response?.status === 403) {
+                setMessage("Only the business owner can update settings. You can still view them.");
+            } else {
+                setMessage(
+                    error.response?.data?.detail ||
+                    "Unable to save settings. Please try again."
+                );
+            }
+
+            setMessageType("danger");
+        } finally {
+            setSaving(false);
+        }
     };
+
+    if (loading) {
+        return (
+            <div className="settings-page">
+                <div className="text-center py-5">
+                    <div
+                        className="spinner-border text-primary"
+                        role="status"
+                    >
+                        <span className="visually-hidden">Loading...</span>
+                    </div>
+
+                    <p className="mt-3">
+                        Loading business settings...
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="settings-page">
@@ -43,7 +141,7 @@ export default function Settings() {
                     <h2>Settings</h2>
 
                     <p>
-                        Manage your business information and application preferences.
+                        Manage your business information and stock preferences.
                     </p>
                 </div>
 
@@ -52,10 +150,20 @@ export default function Settings() {
                 </div>
             </div>
 
-            {/* Success Message */}
+            {/* Feedback Message */}
             {message && (
-                <div className="alert alert-success alert-dismissible fade show settings-alert">
-                    <i className="bi bi-check-circle-fill me-2"></i>
+                <div
+                    className={`alert alert-${messageType} alert-dismissible fade show settings-alert`}
+                    role="alert"
+                >
+                    <i
+                        className={`bi ${
+                            messageType === "success"
+                                ? "bi-check-circle-fill"
+                                : "bi-exclamation-triangle-fill"
+                        } me-2`}
+                    ></i>
+
                     {message}
 
                     <button
@@ -79,6 +187,7 @@ export default function Settings() {
 
                         <div>
                             <h5>Business Profile</h5>
+
                             <p>
                                 Your business identity and contact information.
                             </p>
@@ -88,6 +197,7 @@ export default function Settings() {
                     <div className="settings-panel-body">
                         <div className="row g-4">
 
+                            {/* Business Name */}
                             <div className="col-md-6">
                                 <label className="settings-label">
                                     Business Name
@@ -112,6 +222,7 @@ export default function Settings() {
                                 </small>
                             </div>
 
+                            {/* Phone */}
                             <div className="col-md-6">
                                 <label className="settings-label">
                                     Phone Number
@@ -131,6 +242,7 @@ export default function Settings() {
                                 </div>
                             </div>
 
+                            {/* Email */}
                             <div className="col-md-6">
                                 <label className="settings-label">
                                     Email Address
@@ -150,6 +262,7 @@ export default function Settings() {
                                 </div>
                             </div>
 
+                            {/* Location */}
                             <div className="col-md-6">
                                 <label className="settings-label">
                                     Business Location
@@ -173,7 +286,7 @@ export default function Settings() {
                     </div>
                 </div>
 
-                {/* Business Preferences */}
+                {/* Stock Preferences */}
                 <div className="settings-panel">
 
                     <div className="settings-panel-heading">
@@ -182,44 +295,16 @@ export default function Settings() {
                         </div>
 
                         <div>
-                            <h5>Business Preferences</h5>
+                            <h5>Stock Preferences</h5>
+
                             <p>
-                                Configure how BizFlow handles your business records.
+                                Configure your business stock warning level.
                             </p>
                         </div>
                     </div>
 
                     <div className="settings-panel-body">
                         <div className="row g-4">
-
-                            <div className="col-md-6">
-                                <label className="settings-label">
-                                    Business Currency
-                                </label>
-
-                                <div className="settings-input-wrapper">
-                                    <i className="bi bi-currency-exchange"></i>
-
-                                    <select
-                                        name="currency"
-                                        className="form-select settings-input"
-                                        value={business.currency}
-                                        onChange={handleChange}
-                                    >
-                                        <option value="KSh">
-                                            Kenyan Shilling (KSh)
-                                        </option>
-
-                                        <option value="USD">
-                                            US Dollar ($)
-                                        </option>
-                                    </select>
-                                </div>
-
-                                <small className="settings-hint">
-                                    Select the currency used for your business.
-                                </small>
-                            </div>
 
                             <div className="col-md-6">
                                 <label className="settings-label">
@@ -231,30 +316,31 @@ export default function Settings() {
 
                                     <input
                                         type="number"
-                                        name="lowStock"
+                                        name="low_stock_threshold"
                                         className="form-control settings-input"
                                         min="1"
-                                        value={business.lowStock}
+                                        step="1"
+                                        value={business.low_stock_threshold}
                                         onChange={handleChange}
+                                        required
                                     />
                                 </div>
 
                                 <small className="settings-hint">
-                                    Receive a low-stock warning when product
-                                    quantity reaches this number.
+                                    A product is considered low in stock when
+                                    its quantity reaches this number or below.
                                 </small>
                             </div>
 
                         </div>
 
-                        <div className="settings-info">
+                        <div className="settings-info mt-4">
                             <i className="bi bi-info-circle"></i>
 
                             <span>
-                                These preferences currently apply to the
-                                settings form only. Persistent storage and
-                                application-wide currency configuration have
-                                not yet been connected.
+                                This threshold is stored for your business.
+                                Stock alerts will use this value once connected
+                                to the inventory alert logic.
                             </span>
                         </div>
                     </div>
@@ -264,17 +350,20 @@ export default function Settings() {
                 <div className="settings-save-area">
                     <div>
                         <h6>Ready to save your changes?</h6>
+
                         <p>
-                            Review your information before saving.
+                            Review your business information before saving.
                         </p>
                     </div>
 
                     <button
                         type="submit"
                         className="settings-save-btn"
+                        disabled={saving}
                     >
                         <i className="bi bi-check2-circle me-2"></i>
-                        Save Settings
+
+                        {saving ? "Saving..." : "Save Settings"}
                     </button>
                 </div>
 
