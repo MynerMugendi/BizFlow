@@ -62,7 +62,7 @@ urlpatterns = [
     ),
 
     path(
-        "mpesa/callback/",
+        "payments/callback/",
         mpesa_callback,
         name="mpesa-callback"
     ),
